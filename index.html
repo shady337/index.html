@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boldine (C₁₉H₂₁NO₄) — Interactive 3D Molecular Presentation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070b14',
+            panel: 'rgba(13, 20, 36, 0.84)',
+            accent: '#10b981',
+            cyanGlow: '#06b6d4',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 38% 48%, #111d35 0%, #070b14 68%, #04070d 100%);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .glass-panel {
+      background: rgba(12, 19, 34, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.4);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(16, 185, 129, 0.6);
+    }
+    .atom-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.12); opacity: 0.4; }
+    }
+    .highlight-dot {
+      animation: pulseRing 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- 3D Viewport Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 2D Projected Atom Labels Overlay -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-5 sm:right-5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand / Title Pill -->
+    <div class="glass-pill rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-500/25 to-cyan-500/25 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+        <!-- Hexagonal Ring SVG Icon -->
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <polygon points="12 2 20.66 7 20.66 17 12 22 3.34 17 3.34 7 12 2"></polygon>
+          <circle cx="12" cy="12" r="3.5" stroke-dasharray="2 2"></circle>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">BOLDINE</h1>
+          <span class="text-[10px] sm:text-xs font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">C₁₉H₂₁NO₄</span>
+          <span class="hidden md:inline-block text-[11px] font-mono text-slate-400">CAS 476-70-0</span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Aporphine Alkaloid • <em class="text-slate-300">Peumus boldus</em> Molina</p>
+      </div>
+    </div>
+
+    <!-- Top Right Utility Controls -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <!-- Hovered / Selected Atom Telemetry Badge -->
+      <div id="atom-inspector" class="hidden lg:flex glass-pill rounded-xl px-3 py-2 items-center gap-2 text-xs font-mono text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span id="atom-inspector-text">Hover or click any atom to inspect</span>
+      </div>
+
+      <!-- Fullscreen Toggle -->
+      <button id="btn-fullscreen" title="Toggle Fullscreen (F)" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition-all rounded-xl p-2.5 text-slate-200 hover:text-emerald-400 flex items-center gap-1.5 text-xs font-medium">
+        <svg id="icon-fs-enter" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+        <svg id="icon-fs-exit" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+        </svg>
+        <span class="hidden sm:inline">Fullscreen</span>
+      </button>
+
+      <!-- Mobile/Tablet Panel Drawer Toggle -->
+      <button id="btn-toggle-panel" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition-all rounded-xl px-3 py-2.5 text-xs font-semibold text-emerald-300 border-emerald-500/30 flex items-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="15" y1="3" x2="15" y2="21"></line>
+        </svg>
+        <span id="panel-toggle-label">Slides</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Floating Legend & Functional Group Highlight Selector -->
+  <aside class="fixed left-3 sm:left-5 top-20 z-20 flex flex-col gap-2.5 max-w-[230px] sm:max-w-[255px] pointer-events-none">
+    <!-- CPK Color Legend -->
+    <div class="glass-pill rounded-2xl p-3 pointer-events-auto">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">CPK Element Legend</span>
+        <span class="text-[10px] font-mono text-slate-500">45 Atoms</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-xs">
+        <div class="flex items-center gap-2 bg-slate-900/60 rounded-lg px-2 py-1 border border-slate-800/80">
+          <span class="w-3 h-3 rounded-full bg-[#3b4252] border border-slate-400/50 shadow-inner"></span>
+          <span class="text-slate-200 font-medium">C <span class="text-slate-400 text-[10px]">(19)</span></span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-900/60 rounded-lg px-2 py-1 border border-slate-800/80">
+          <span class="w-3 h-3 rounded-full bg-[#f8fafc] shadow-sm"></span>
+          <span class="text-slate-200 font-medium">H <span class="text-slate-400 text-[10px]">(21)</span></span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-900/60 rounded-lg px-2 py-1 border border-slate-800/80">
+          <span class="w-3 h-3 rounded-full bg-[#ef4444] shadow-sm shadow-red-500/40"></span>
+          <span class="text-slate-200 font-medium">O <span class="text-slate-400 text-[10px]">(4)</span></span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-900/60 rounded-lg px-2 py-1 border border-slate-800/80">
+          <span class="w-3 h-3 rounded-full bg-[#3b82f6] shadow-sm shadow-blue-500/40"></span>
+          <span class="text-slate-200 font-medium">N <span class="text-slate-400 text-[10px]">(1)</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Functional Group Highlighter -->
+    <div class="glass-pill rounded-2xl p-3 pointer-events-auto hidden sm:block">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Structural Highlights</span>
+        <button id="btn-clear-highlight" class="text-[10px] text-emerald-400 hover:underline">Clear</button>
+      </div>
+      <div class="flex flex-col gap-1.5" id="highlight-buttons">
+        <button data-group="hydroxyls" class="hl-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/65 hover:bg-slate-800/90 border border-slate-800 transition-all flex items-center justify-between group">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+            <span class="text-slate-200">Phenolic Hydroxyls (-OH)</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">C2, C9</span>
+        </button>
+
+        <button data-group="methoxys" class="hl-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/65 hover:bg-slate-800/90 border border-slate-800 transition-all flex items-center justify-between group">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span class="text-slate-200">Methoxy Groups (-OCH₃)</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">C1, C10</span>
+        </button>
+
+        <button data-group="amine" class="hl-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/65 hover:bg-slate-800/90 border border-slate-800 transition-all flex items-center justify-between group">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <span class="text-slate-200">Tertiary Amine (N-CH₃)</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">N6</span>
+        </button>
+
+        <button data-group="core" class="hl-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/65 hover:bg-slate-800/90 border border-slate-800 transition-all flex items-center justify-between group">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span class="text-slate-200">Aporphine Biphenyl Core</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">A–D</span>
+        </button>
+
+        <button data-group="chiral" class="hl-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/65 hover:bg-slate-800/90 border border-slate-800 transition-all flex items-center justify-between group">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+            <span class="text-slate-200">Chiral Center (6aS)</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">C6a*</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Presentation Slide Panel -->
+  <section id="presentation-panel" class="fixed right-3 left-3 sm:left-auto sm:right-5 bottom-20 sm:bottom-auto sm:top-20 sm:w-[410px] md:w-[445px] max-h-[54vh] sm:max-h-[calc(100vh-155px)] z-20 glass-panel rounded-3xl flex flex-col overflow-hidden transition-all duration-300">
+    <!-- Slide Step Tabs -->
+    <div class="px-4 pt-3.5 pb-2.5 border-b border-slate-800/90 flex items-center justify-between gap-1.5 bg-slate-950/40">
+      <div class="flex items-center gap-1.5 flex-1" id="slide-tabs">
+        <button data-slide="0" class="slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          01. Identity
+        </button>
+        <button data-slide="1" class="slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+          02. Structure
+        </button>
+        <button data-slide="2" class="slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+          03. Bioactivity
+        </button>
+        <button data-slide="3" class="slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent">
+          04. Extraction
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Slide Content Area -->
+    <div id="slide-body" class="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+      <!-- Populated dynamically via JS -->
+    </div>
+
+    <!-- Slide Navigation Footer -->
+    <div class="px-4 py-3 border-t border-slate-800/90 bg-slate-950/50 flex items-center justify-between gap-3">
+      <button id="btn-prev-slide" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        Prev
+      </button>
+
+      <div class="flex items-center gap-1.5" id="slide-dots">
+        <span class="w-2.5 h-2 rounded-full bg-emerald-400 transition-all"></span>
+        <span class="w-2 h-2 rounded-full bg-slate-600 transition-all"></span>
+        <span class="w-2 h-2 rounded-full bg-slate-600 transition-all"></span>
+        <span class="w-2 h-2 rounded-full bg-slate-600 transition-all"></span>
+      </div>
+
+      <button id="btn-next-slide" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition-all flex items-center gap-1.5">
+        Next
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Bottom 3D Visualization Control Dock -->
+  <footer class="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-5 sm:right-auto z-20 flex flex-wrap items-center justify-center sm:justify-start gap-2 pointer-events-none">
+    <div class="glass-pill rounded-2xl p-1.5 sm:p-2 flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto shadow-2xl">
+      <!-- Rendering Mode Segmented Control -->
+      <div class="flex items-center bg-slate-950/70 rounded-xl p-1 border border-slate-800/80" role="group" aria-label="Rendering Mode">
+        <button data-mode="ball-stick" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all">
+          Ball & Stick
+        </button>
+        <button data-mode="space-filling" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition-all">
+          Space-Filling
+        </button>
+        <button data-mode="wireframe" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition-all">
+          Stick / Wire
+        </button>
+      </div>
+
+      <div class="h-5 w-px bg-slate-800 hidden sm:block"></div>
+
+      <!-- Atom Labels Toggle -->
+      <button id="btn-labels" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/70 transition-all flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 7V4h16v3M9 20h6M12 4v16"/>
+        </svg>
+        <span>Labels</span>
+      </button>
+
+      <!-- Auto-Rotate Toggle -->
+      <button id="btn-rotate" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+          <path d="M21 3v5h-5"/>
+        </svg>
+        <span>Auto-Rotate</span>
+      </button>
+
+      <!-- Reset Camera -->
+      <button id="btn-reset" title="Reset Camera View (R)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/70 transition-all flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M3 12h3m12 0h3M12 3v3m0 12v3"/>
+        </svg>
+        <span class="hidden md:inline">Reset View</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Toast Notification Banner (Replaces any alert usage) -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="glass-pill px-4 py-2 rounded-full text-xs font-medium text-emerald-300 border-emerald-500/40 shadow-xl" id="toast-text">
+      View Reset
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * BOLDINE (C19H21NO4) — 3D MOLECULAR GEOMETRY & PRESENTATION ENGINE
+     * ============================================================================
+     * Conformer: (6aS)-1,10-dimethoxy-6-methyl-5,6,6a,7-tetrahydro-4H-dibenzo[de,g]quinoline-2,9-diol
+     *
+     * Structural Anatomy:
+     * - Ring A (Benzene): C1, C2, C3, C3a, C11b, C11a
+     *   - Substituents: C1–OCH3 (Methoxy), C2–OH (Phenolic Hydroxyl)
+     * - Ring B (6-membered fused): C3a, C4, C5, N6, C6a, C11b
+     *   - Substituents: N6–CH3 (Tertiary N-methyl amine), C6a–H (S-chiral center)
+     * - Ring C (6-membered fused): C11a, C11b, C6a, C7, C7a, C11a' (C11a biphenyl bridge)
+     * - Ring D (Benzene): C7a, C8, C9, C10, C11, C11a'
+     *   - Substituents: C9–OH (Phenolic Hydroxyl), C10–OCH3 (Methoxy)
+     *
+     * Note: Biphenyl axis (C11a–C11a') exhibits characteristic ~24° aporphine dihedral twist,
+     * giving Boldine its signature non-planar chiral three-dimensional architecture.
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. SLIDE PRESENTATION DATA
+    // --------------------------------------------------------------------------
+    const SLIDES = [
+      {
+        id: 0,
+        badge: 'SLIDE 01 • OVERVIEW & IDENTITY',
+        title: 'Boldine: Signature Aporphine Alkaloid of Boldo',
+        highlightGroup: 'core',
+        highlightLabel: 'Aporphine Tetracyclic Core',
+        camera: { theta: 0.35, phi: 1.32, radius: 13.5 },
+        html: `
+          <div class="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+            <p>
+              <strong class="text-white">Boldine</strong> is the principal bioactive isoquinoline-derived <span class="text-emerald-400 font-medium">aporphine alkaloid</span> isolated from the leaves and bark of the Chilean evergreen tree <em class="text-cyan-300">Peumus boldus</em> Molina (Monimiaceae).
+            </p>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Molecular Formula</div>
+                <div class="font-mono font-semibold text-emerald-300 text-sm mt-0.5">C₁₉H₂₁NO₄</div>
+              </div>
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Molar Mass</div>
+                <div class="font-mono font-semibold text-cyan-300 text-sm mt-0.5">327.38 g/mol</div>
+              </div>
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">CAS Registry</div>
+                <div class="font-mono font-semibold text-slate-200 text-sm mt-0.5">476-70-0</div>
+              </div>
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Alkaloid Class</div>
+                <div class="font-semibold text-amber-300 text-sm mt-0.5">Aporphine (Benzylisoquinoline)</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/70 border border-slate-800/90 rounded-xl p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Systematic IUPAC Name</div>
+              <p class="font-mono text-[11px] text-slate-200 break-words leading-normal">
+                (6aS)-1,10-dimethoxy-6-methyl-5,6,6a,7-tetrahydro-4H-dibenzo[de,g]quinoline-2,9-diol
+              </p>
+            </div>
+
+            <div class="flex items-start gap-2.5 bg-emerald-950/35 border border-emerald-500/25 rounded-xl p-3">
+              <span class="text-emerald-400 mt-0.5">🌿</span>
+              <p class="text-xs text-emerald-100/90">
+                <strong>Botanical Note:</strong> Boldo leaf (<em>Boldo folium</em>) is listed in the European Pharmacopoeia and traditionally brewed as an herbal infusion for hepatobiliary and digestive support.
+              </p>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 1,
+        badge: 'SLIDE 02 • STRUCTURE & STEREOCHEMISTRY',
+        title: 'Tetracyclic Skeleton & Key Functional Groups',
+        highlightGroup: 'chiral',
+        highlightLabel: 'Chiral Center (6aS) & Ring Twist',
+        camera: { theta: -0.55, phi: 1.15, radius: 12.2 },
+        html: `
+          <div class="space-y-3 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+            <p>
+              Boldine features a rigid <strong class="text-white">dibenzo[de,g]quinoline</strong> tetracyclic core (Rings A–D). Steric hindrance between C1–OCH₃ and C11–H forces a ~24° dihedral twist across the biphenyl bond.
+            </p>
+
+            <div class="space-y-2">
+              <div class="bg-slate-900/80 border-l-2 border-purple-400 rounded-r-xl p-2.5">
+                <div class="font-semibold text-purple-300 text-xs">1. Chiral Center at C6a (S-Configuration)</div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Naturally occurring (+)-boldine exclusively possesses the <span class="font-mono text-slate-200">(6aS)</span> absolute configuration, dictating the axial chirality of the twisted biphenyl system.
+                </p>
+              </div>
+
+              <div class="bg-slate-900/80 border-l-2 border-rose-500 rounded-r-xl p-2.5">
+                <div class="font-semibold text-rose-300 text-xs">2. Phenolic Hydroxyls (C2–OH & C9–OH)</div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Two ortho-methoxyphenol (guaiacol-like) motifs enable facile hydrogen atom transfer (HAT) and resonance stabilization of phenoxyl radicals.
+                </p>
+              </div>
+
+              <div class="bg-slate-900/80 border-l-2 border-amber-400 rounded-r-xl p-2.5">
+                <div class="font-semibold text-amber-300 text-xs">3. Methoxy Substituents (C1–OCH₃ & C10–OCH₃)</div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Electron-donating <span class="font-mono text-slate-200">-OCH₃</span> groups lower the O–H bond dissociation enthalpy (BDE), boosting radical-scavenging kinetics.
+                </p>
+              </div>
+
+              <div class="bg-slate-900/80 border-l-2 border-sky-400 rounded-r-xl p-2.5">
+                <div class="font-semibold text-sky-300 text-xs">4. Tertiary N-Methyl Amine (N6–CH₃)</div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Basic sp³ nitrogen (<span class="font-mono text-slate-200">pKa ≈ 8.9</span>) allows protonation to water-soluble salts and contributes to single-electron transfer (SET) capacity.
+                </p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 2,
+        badge: 'SLIDE 03 • PHARMACOLOGY & BIOACTIVITY',
+        title: 'Antioxidant & Hepatoprotective Mechanisms',
+        highlightGroup: 'hydroxyls',
+        highlightLabel: 'Phenolic -OH Scavenging Sites',
+        camera: { theta: 1.05, phi: 1.38, radius: 12.6 },
+        html: `
+          <div class="space-y-3 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+            <p>
+              Highlighted in <span class="text-rose-400 font-semibold">crimson halos</span> are the phenolic hydroxyls (<strong class="text-white">C2–OH</strong> and <strong class="text-white">C9–OH</strong>) that underpin Boldine's potent cytoprotective pharmacology.
+            </p>
+
+            <div class="grid grid-cols-1 gap-2">
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-emerald-300 text-xs">Free-Radical Scavenger & Antioxidant</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">ROS / RNS</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  Scavenges hydroxyl (•OH), peroxyl (ROO•), and peroxynitrite (ONOO⁻) radicals, inhibiting lipid peroxidation in hepatocyte membranes and microsomes.
+                </p>
+              </div>
+
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-cyan-300 text-xs">Choleretic & Hepatoprotective Action</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">Bile Flow</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  Stimulates bile acid-independent bile secretion, protects against xenobiotic-induced hepatotoxicity, and modulates farnesoid X receptor (FXR) signaling.
+                </p>
+              </div>
+
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-amber-300 text-xs">Anti-Inflammatory & Connexin Hemichannel Blockade</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">NF-κB / Cx43</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  Suppresses NF-κB activation, COX-2/iNOS expression, and selectively blocks open connexin hemichannels without disrupting gap junctions.
+                </p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 3,
+        badge: 'SLIDE 04 • PHARMACOGNOSY & EXTRACTION',
+        title: 'Phytochemical Isolation & Analytical Detection',
+        highlightGroup: 'amine',
+        highlightLabel: 'Basic Tertiary Amine (N6–CH₃)',
+        camera: { theta: -1.15, phi: 1.25, radius: 12.8 },
+        html: `
+          <div class="space-y-3 text-xs sm:text-[13px] leading-relaxed text-slate-300">
+            <p>
+              Boldine constitutes ~0.1–0.3% of dried <em class="text-cyan-300">Peumus boldus</em> leaves (representing 25–30% of total alkaloids). Extraction exploits the basicity of the highlighted <span class="text-sky-400 font-semibold">N6 tertiary amine</span>.
+            </p>
+
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Acid–Base & Amphoteric Extraction Workflow</div>
+              <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+                <li><strong class="text-white">Acidic Defatting:</strong> Extract powdered leaves with dilute HCl/H₂SO₄ to convert Boldine into water-soluble <span class="font-mono text-sky-300">Boldinium⁺</span> salt; remove chlorophyll/lipids with ether.</li>
+                <li><strong class="text-white">Basification:</strong> Alkalinize aqueous layer with NH₄OH (pH ~9.5) to regenerate free-base Boldine and partition into CHCl₃ or EtOAc.</li>
+                <li><strong class="text-white">Phenolic Fractionation:</strong> Separate phenolic aporphines (Boldine) from non-phenolic alkaloids using dilute NaOH (phenolate formation), followed by neutralization and crystallization.</li>
+              </ol>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="font-semibold text-amber-300 text-xs">Dragendorff's Reagent</div>
+                <p class="text-[11px] text-slate-400 mt-0.5">KBiI₄ produces a characteristic <span class="text-orange-400 font-medium">orange-red precipitate</span> on TLC/solution.</p>
+              </div>
+              <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5">
+                <div class="font-semibold text-cyan-300 text-xs">Mayer's & UV/HPLC</div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Cream precipitate with K₂HgI₄; UV λ<sub>max</sub> at <span class="font-mono text-slate-200">282 & 304 nm</span>.</p>
+              </div>
+            </div>
+          </div>
+        `
+      }
+    ];
+
+    // --------------------------------------------------------------------------
+    // 2. 3D MOLECULAR COORDINATE BUILDER FOR (6aS)-BOLDINE
+    // --------------------------------------------------------------------------
+    function buildBoldineStructure() {
+      const atoms = [];
+      const bonds = [];
+
+      function addAtom(id, element, x, y, z, label, role, groups = []) {
+        const index = atoms.length;
+        atoms.push({ id, index, element, pos: new THREE.Vector3(x, y, z), label, role, groups });
+        return index;
+      }
+
+      function addBond(aIdx, bIdx, order = 1, isAromatic = false) {
+        bonds.push({ a: aIdx, b: bIdx, order, isAromatic });
+      }
+
+      // Helper to compute outward sp2 substituent vector in plane
+      function addSp2Substituent(ringCenter, ringAtomPos, dist, twistAngle = 0) {
+        const dir = new THREE.Vector3().subVectors(ringAtomPos, ringCenter).normalize();
+        if (twistAngle !== 0) {
+          dir.applyAxisAngle(new THREE.Vector3(0, 0, 1), twistAngle);
+        }
+        return new THREE.Vector3().copy(ringAtomPos).addScaledVector(dir, dist);
+      }
+
+      // --- RING A (Benzene, near planar in XY plane, slightly tilted) ---
+      // C11a (0), C11b (1), C3a (2), C3 (3), C2 (4), C1 (5)
+      const rA = 1.40;
+      const cA = new THREE.Vector3(-1.45, 0.72, 0.12);
+      const tiltA = new THREE.Euler(0.10, 0.14, 0.08);
+
+      const ringACoords = [
+        new THREE.Vector3(Math.cos(0), Math.sin(0), 0),                     // C11a (0 deg)
+        new THREE.Vector3(Math.cos(-Math.PI/3), Math.sin(-Math.PI/3), 0),   // C11b (-60 deg)
+        new THREE.Vector3(Math.cos(-2*Math.PI/3), Math.sin(-2*Math.PI/3), 0), // C3a (-120 deg)
+        new THREE.Vector3(Math.cos(Math.PI), Math.sin(Math.PI), 0),         // C3 (180 deg)
+        new THREE.Vector3(Math.cos(2*Math.PI/3), Math.sin(2*Math.PI/3), 0), // C2 (120 deg)
+        new THREE.Vector3(Math.cos(Math.PI/3), Math.sin(Math.PI/3), 0)      // C1 (60 deg)
+      ].map(v => v.multiplyScalar(rA).applyEuler(tiltA).add(cA));
+
+      const C11a = addAtom('C11a', 'C', ringACoords[0].x, ringACoords[0].y, ringACoords[0].z, 'C11a', 'Biphenyl Bridge Carbon (Ring A/C)', ['core']);
+      const C11b = addAtom('C11b', 'C', ringACoords[1].x, ringACoords[1].y, ringACoords[1].z, 'C11b', 'Aporphine Core Junction (Ring A/B/C)', ['core']);
+      const C3a  = addAtom('C3a',  'C', ringACoords[2].x, ringACoords[2].y, ringACoords[2].z, 'C3a', 'Ring A/B Fused Carbon', ['core']);
+      const C3   = addAtom('C3',   'C', ringACoords[3].x, ringACoords[3].y, ringACoords[3].z, 'C3', 'Aromatic Carbon (Ring A)', ['core']);
+      const C2   = addAtom('C2',   'C', ringACoords[4].x, ringACoords[4].y, ringACoords[4].z, 'C2', 'Phenolic Carbon (C2-OH)', ['core', 'hydroxyls']);
+      const C1   = addAtom('C1',   'C', ringACoords[5].x, ringACoords[5].y, ringACoords[5].z, 'C1', 'Methoxylated Carbon (C1-OCH3)', ['core', 'methoxys']);
+
+      // Aromatic bonds in Ring A
+      addBond(C11a, C11b, 2, true);
+      addBond(C11b, C3a,  1, true);
+      addBond(C3a,  C3,   2, true);
+      addBond(C3,   C2,   1, true);
+      addBond(C2,   C1,   2, true);
+      addBond(C1,   C11a, 1, true);
+
+      // C3 - H
+      const pH3 = addSp2Substituent(cA, atoms[C3].pos, 1.09);
+      const H3 = addAtom('H3', 'H', pH3.x, pH3.y, pH3.z, 'H3', 'Aromatic Hydrogen', []);
+      addBond(C3, H3, 1);
+
+      // C2 - OH (Phenolic Hydroxyl #1)
+      const pO2 = addSp2Substituent(cA, atoms[C2].pos, 1.37);
+      const O2 = addAtom('O2', 'O', pO2.x, pO2.y, pO2.z, 'O2 (OH)', 'Phenolic Hydroxyl Oxygen at C2', ['hydroxyls']);
+      addBond(C2, O2, 1);
+      const pHO2 = new THREE.Vector3().copy(pO2).add(new THREE.Vector3(-0.72, 0.62, 0.12));
+      const HO2 = addAtom('HO2', 'H', pHO2.x, pHO2.y, pHO2.z, 'H(O2)', 'Phenolic Hydroxyl Proton (Antioxidant HAT)', ['hydroxyls']);
+      addBond(O2, HO2, 1);
+
+      // C1 - OCH3 (Methoxy #1, angled out of plane slightly to avoid C11 steric clash)
+      const pO1 = addSp2Substituent(cA, atoms[C1].pos, 1.38);
+      pO1.z += 0.16;
+      const O1 = addAtom('O1', 'O', pO1.x, pO1.y, pO1.z, 'O1 (OMe)', 'Methoxy Oxygen at C1', ['methoxys']);
+      addBond(C1, O1, 1);
+      const pCM1 = new THREE.Vector3().copy(pO1).add(new THREE.Vector3(-0.62, 1.15, 0.58));
+      const CM1 = addAtom('CM1', 'C', pCM1.x, pCM1.y, pCM1.z, 'C1-Me', 'Methoxy Methyl Carbon (C1-OCH3)', ['methoxys']);
+      addBond(O1, CM1, 1);
+      // 3 Hydrogens on CM1
+      [
+        new THREE.Vector3(-0.95, 0.35, 0.38),
+        new THREE.Vector3(-0.15, 0.92, 0.56),
+        new THREE.Vector3(-0.68, 0.22, -0.82)
+      ].forEach((offset, idx) => {
+        const hPos = new THREE.Vector3().copy(pCM1).add(offset.normalize().multiplyScalar(1.09));
+        const hIdx = addAtom(`HM1_${idx+1}`, 'H', hPos.x, hPos.y, hPos.z, 'H', 'Methoxy Methyl Hydrogen', ['methoxys']);
+        addBond(CM1, hIdx, 1);
+      });
+
+      // --- RING B (Tetrahydropyridine / Piperidine-like fused ring) ---
+      // C3a -> C4 -> C5 -> N6 -> C6a -> C11b
+      const C4 = addAtom('C4', 'C', -2.02, -1.92, -0.22, 'C4', 'Benzylic Methylene Carbon (Ring B)', ['core']);
+      const C5 = addAtom('C5', 'C', -0.78, -2.72, -0.58, 'C5', 'Aliphatic Methylene Carbon (Ring B)', ['core']);
+      const N6 = addAtom('N6', 'N',  0.38, -2.02,  0.04, 'N6', 'Tertiary Amine Nitrogen (Basic Center, pKa ~8.9)', ['core', 'amine']);
+      const C6a = addAtom('C6a', 'C', 0.12, -0.64, -0.36, 'C6a*', 'Chiral Stereocenter (6aS Configuration)', ['core', 'chiral']);
+
+      addBond(C3a, C4, 1);
+      addBond(C4,  C5, 1);
+      addBond(C5,  N6, 1);
+      addBond(N6,  C6a, 1);
+      addBond(C6a, C11b, 1);
+
+      // Hydrogens on C4
+      const H4a = addAtom('H4a', 'H', -2.78, -2.28, -0.92, 'H4a', 'Methylene Hydrogen', []);
+      const H4b = addAtom('H4b', 'H', -2.42, -2.08,  0.79, 'H4b', 'Methylene Hydrogen', []);
+      addBond(C4, H4a, 1);
+      addBond(C4, H4b, 1);
+
+      // Hydrogens on C5
+      const H5a = addAtom('H5a', 'H', -0.68, -2.78, -1.67, 'H5a', 'Methylene Hydrogen', []);
+      const H5b = addAtom('H5b', 'H', -0.88, -3.74, -0.19, 'H5b', 'Methylene Hydrogen', []);
+      addBond(C5, H5a, 1);
+      addBond(C5, H5b, 1);
+
+      // N6 - Methyl group (N6-CH3)
+      const N6Me = addAtom('N6Me', 'C', 1.62, -2.56, -0.48, 'N6-Me', 'N-Methyl Group Carbon', ['amine']);
+      addBond(N6, N6Me, 1);
+      [
+        new THREE.Vector3( 0.85, -0.62,  0.15),
+        new THREE.Vector3( 0.35,  0.18, -1.01),
+        new THREE.Vector3( 0.32,  0.68,  0.78)
+      ].forEach((offset, idx) => {
+        const hPos = new THREE.Vector3().copy(atoms[N6Me].pos).add(offset.normalize().multiplyScalar(1.09));
+        const hIdx = addAtom(`HN6Me_${idx+1}`, 'H', hPos.x, hPos.y, hPos.z, 'H', 'N-Methyl Hydrogen', ['amine']);
+        addBond(N6Me, hIdx, 1);
+      });
+
+      // Chiral Hydrogen on C6a (pointing away/up to define (6aS) stereochemistry)
+      const H6a = addAtom('H6a', 'H', -0.04, -0.58, -1.45, 'H6a (S)', 'Chiral Stereocenter Hydrogen at C6a', ['chiral']);
+      addBond(C6a, H6a, 1);
+
+      // --- RING C & RING D (Twisted Biphenyl Benzene Ring D) ---
+      // Biphenyl bond connects C11a (Ring A) to C11a' (Ring D, index 11a in classic aporphine numbering)
+      // Ring D rotated by ~24° around biphenyl axis for realistic non-planar aporphine geometry
+      const C7  = addAtom('C7',  'C', 1.32,  0.22,  0.10, 'C7', 'Benzylic Methylene Carbon (Ring C)', ['core']);
+      addBond(C6a, C7, 1);
+
+      const H7a = addAtom('H7a', 'H', 1.48,  0.15,  1.18, 'H7a', 'Methylene Hydrogen', []);
+      const H7b = addAtom('H7b', 'H', 2.21, -0.18, -0.38, 'H7b', 'Methylene Hydrogen', []);
+      addBond(C7, H7a, 1);
+      addBond(C7, H7b, 1);
+
+      // Ring D Benzene (6 carbons): C7a, C11d (biphenyl partner), C11, C10, C9, C8
+      const rD = 1.40;
+      const cD = new THREE.Vector3(1.52, 2.18, -0.22);
+      const tiltD = new THREE.Euler(-0.28, -0.34, 0.18); // ~24 deg biphenyl dihedral twist
+
+      const ringDCoords = [
+        new THREE.Vector3(Math.cos(-2*Math.PI/3), Math.sin(-2*Math.PI/3), 0), // C7a (-120 deg)
+        new THREE.Vector3(Math.cos(Math.PI),      Math.sin(Math.PI),      0), // C11c (180 deg, biphenyl bridge)
+        new THREE.Vector3(Math.cos(2*Math.PI/3),  Math.sin(2*Math.PI/3),  0), // C11 (120 deg)
+        new THREE.Vector3(Math.cos(Math.PI/3),    Math.sin(Math.PI/3),    0), // C10 (60 deg)
+        new THREE.Vector3(Math.cos(0),            Math.sin(0),            0), // C9 (0 deg)
+        new THREE.Vector3(Math.cos(-Math.PI/3),   Math.sin(-Math.PI/3),   0)  // C8 (-60 deg)
+      ].map(v => v.multiplyScalar(rD).applyEuler(tiltD).add(cD));
+
+      const C7a  = addAtom('C7a',  'C', ringDCoords[0].x, ringDCoords[0].y, ringDCoords[0].z, 'C7a', 'Ring C/D Fused Carbon', ['core']);
+      const C11c = addAtom('C11c', 'C', ringDCoords[1].x, ringDCoords[1].y, ringDCoords[1].z, 'C11c', 'Biphenyl Bridge Carbon (Ring C/D)', ['core']);
+      const C11  = addAtom('C11',  'C', ringDCoords[2].x, ringDCoords[2].y, ringDCoords[2].z, 'C11', 'Aromatic Carbon (Ring D)', ['core']);
+      const C10  = addAtom('C10',  'C', ringDCoords[3].x, ringDCoords[3].y, ringDCoords[3].z, 'C10', 'Methoxylated Carbon (C10-OCH3)', ['core', 'methoxys']);
+      const C9   = addAtom('C9',   'C', ringDCoords[4].x, ringDCoords[4].y, ringDCoords[4].z, 'C9', 'Phenolic Carbon (C9-OH)', ['core', 'hydroxyls']);
+      const C8   = addAtom('C8',   'C', ringDCoords[5].x, ringDCoords[5].y, ringDCoords[5].z, 'C8', 'Aromatic Carbon (Ring D)', ['core']);
+
+      // Close Ring C & Ring D aromatic bonds
+      addBond(C7,   C7a,  1);
+      addBond(C11a, C11c, 1); // Biphenyl C-C single bond connecting Ring A and Ring D!
+
+      addBond(C7a,  C11c, 2, true);
+      addBond(C11c, C11,  1, true);
+      addBond(C11,  C10,  2, true);
+      addBond(C10,  C9,   1, true);
+      addBond(C9,   C8,   2, true);
+      addBond(C8,   C7a,  1, true);
+
+      // C11 - H
+      const pH11 = addSp2Substituent(cD, atoms[C11].pos, 1.09);
+      const H11 = addAtom('H11', 'H', pH11.x, pH11.y, pH11.z, 'H11', 'Aromatic Hydrogen (Steric Bay Region)', []);
+      addBond(C11, H11, 1);
+
+      // C8 - H
+      const pH8 = addSp2Substituent(cD, atoms[C8].pos, 1.09);
+      const H8 = addAtom('H8', 'H', pH8.x, pH8.y, pH8.z, 'H8', 'Aromatic Hydrogen', []);
+      addBond(C8, H8, 1);
+
+      // C10 - OCH3 (Methoxy #2)
+      const pO10 = addSp2Substituent(cD, atoms[C10].pos, 1.37);
+      const O10 = addAtom('O10', 'O', pO10.x, pO10.y, pO10.z, 'O10 (OMe)', 'Methoxy Oxygen at C10', ['methoxys']);
+      addBond(C10, O10, 1);
+      const pCM10 = new THREE.Vector3().copy(pO10).add(new THREE.Vector3(-0.35, 1.25, -0.52));
+      const CM10 = addAtom('CM10', 'C', pCM10.x, pCM10.y, pCM10.z, 'C10-Me', 'Methoxy Methyl Carbon (C10-OCH3)', ['methoxys']);
+      addBond(O10, CM10, 1);
+      [
+        new THREE.Vector3(-0.92,  0.42, -0.38),
+        new THREE.Vector3( 0.45,  0.96, -0.25),
+        new THREE.Vector3(-0.22,  0.32, -0.98)
+      ].forEach((offset, idx) => {
+        const hPos = new THREE.Vector3().copy(pCM10).add(offset.normalize().multiplyScalar(1.09));
+        const hIdx = addAtom(`HM10_${idx+1}`, 'H', hPos.x, hPos.y, hPos.z, 'H', 'Methoxy Methyl Hydrogen', ['methoxys']);
+        addBond(CM10, hIdx, 1);
+      });
+
+      // C9 - OH (Phenolic Hydroxyl #2)
+      const pO9 = addSp2Substituent(cD, atoms[C9].pos, 1.37);
+      const O9 = addAtom('O9', 'O', pO9.x, pO9.y, pO9.z, 'O9 (OH)', 'Phenolic Hydroxyl Oxygen at C9', ['hydroxyls']);
+      addBond(C9, O9, 1);
+      const pHO9 = new THREE.Vector3().copy(pO9).add(new THREE.Vector3(0.45, -0.82, 0.24));
+      const HO9 = addAtom('HO9', 'H', pHO9.x, pHO9.y, pHO9.z, 'H(O9)', 'Phenolic Hydroxyl Proton (Antioxidant HAT)', ['hydroxyls']);
+      addBond(O9, HO9, 1);
+
+      // Center the entire molecule around its geometric centroid
+      const centroid = new THREE.Vector3();
+      atoms.forEach(a => centroid.add(a.pos));
+      centroid.divideScalar(atoms.length);
+      atoms.forEach(a => a.pos.sub(centroid));
+
+      return { atoms, bonds };
+    }
+
+    // --------------------------------------------------------------------------
+    // 3. THREE.JS SCENE & INTERACTIVE CONTROLS
+    // --------------------------------------------------------------------------
+    const ELEMENT_STYLES = {
+      C: { color: 0x3b4252, emissive: 0x0f172a, ballRadius: 0.42, vdwRadius: 1.55, name: 'Carbon (C)' },
+      H: { color: 0xf8fafc, emissive: 0x334155, ballRadius: 0.25, vdwRadius: 1.08, name: 'Hydrogen (H)' },
+      O: { color: 0xef4444, emissive: 0x450a0a, ballRadius: 0.40, vdwRadius: 1.40, name: 'Oxygen (O)' },
+      N: { color: 0x3b82f6, emissive: 0x172554, ballRadius: 0.43, vdwRadius: 1.45, name: 'Nitrogen (N)' }
+    };
+
+    const HIGHLIGHT_COLORS = {
+      hydroxyls: 0xf43f5e, // Rose
+      methoxys:  0xfbbf24, // Amber
+      amine:     0x38bdf8, // Sky Blue
+      core:      0x10b981, // Emerald
+      chiral:    0xc084fc  // Purple
+    };
+
+    let scene, camera, renderer, moleculeGroup, atomMeshes = [], bondMeshes = [], haloMeshes = [];
+    let labelElements = [];
+    let boldineData = buildBoldineStructure();
+
+    // Application State
+    const state = {
+      mode: 'ball-stick', // 'ball-stick' | 'space-filling' | 'wireframe'
+      showLabels: false,
+      autoRotate: true,
+      activeHighlight: 'core',
+      currentSlide: 0,
+      panelVisible: true,
+      hoveredAtom: null
+    };
+
+    // Custom Orbit Camera Spherical Coordinates
+    const camOrbit = {
+      theta: 0.35,
+      phi: 1.32,
+      radius: 13.5,
+      targetTheta: 0.35,
+      targetPhi: 1.32,
+      targetRadius: 13.5,
+      targetOffsetX: -1.65, // Slightly shift molecule left on desktop to balance right slide panel
+      isDragging: false,
+      prevX: 0,
+      prevY: 0,
+      pinchDist: 0
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2(-99, -99);
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      updateCameraPosition(true);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      // Studio Three-Point + Rim Lighting for Scientific Clarity
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(10, 14, 12);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+      fillLight.position.set(-12, -6, 8);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0x10b981, 0.65);
+      rimLight.position.set(0, 8, -14);
+      scene.add(rimLight);
+
+      // Subtle Molecular Coordinate Reference Grid
+      const gridHelper = new THREE.GridHelper(18, 18, 0x1e293b, 0x0f172a);
+      gridHelper.position.y = -4.6;
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.45;
+      scene.add(gridHelper);
+
+      moleculeGroup = new THREE.Group();
+      scene.add(moleculeGroup);
+
+      buildMoleculeMeshes();
+      createAtomLabels();
+      applyRenderingMode(state.mode);
+      applyFunctionalHighlight(state.activeHighlight);
+
+      bindViewportEvents(renderer.domElement);
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function buildMoleculeMeshes() {
+      const sphereGeo = new THREE.SphereGeometry(1, 32, 24);
+      const haloGeo = new THREE.SphereGeometry(1, 24, 18);
+      const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1);
+
+      // Create Atom Meshes & Selection Halos
+      boldineData.atoms.forEach((atom) => {
+        const style = ELEMENT_STYLES[atom.element];
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: style.color,
+          emissive: style.emissive,
+          roughness: 0.25,
+          metalness: 0.08,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.2
+        });
+
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        mesh.position.copy(atom.pos);
+        mesh.scale.setScalar(style.ballRadius);
+        mesh.userData = { atom };
+        moleculeGroup.add(mesh);
+        atomMeshes.push(mesh);
+
+        // Translucent Glow Halo for Functional Group Highlighting
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const halo = new THREE.Mesh(haloGeo, haloMat);
+        halo.position.copy(atom.pos);
+        halo.scale.setScalar(style.ballRadius * 1.62);
+        halo.visible = false;
+        moleculeGroup.add(halo);
+        haloMeshes.push(halo);
+      });
+
+      // Create Covalent Bonds (Single & Double / Aromatic)
+      const upVec = new THREE.Vector3(0, 1, 0);
+
+      boldineData.bonds.forEach((bond) => {
+        const atomA = boldineData.atoms[bond.a];
+        const atomB = boldineData.atoms[bond.b];
+        const start = atomA.pos;
+        const end = atomB.pos;
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const len = dir.length();
+        const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+        const quat = new THREE.Quaternion().setFromUnitVectors(upVec, dir.clone().normalize());
+
+        const bondGroup = new THREE.Group();
+        bondGroup.position.copy(mid);
+        bondGroup.quaternion.copy(quat);
+
+        const bondMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          roughness: 0.35,
+          metalness: 0.2
+        });
+
+        if (bond.order === 2) {
+          // Render dual parallel cylinders for double / aromatic resonance bonds
+          const perp = new THREE.Vector3(1, 0, 0);
+          if (Math.abs(dir.clone().normalize().dot(perp)) > 0.9) {
+            perp.set(0, 0, 1);
+          }
+          const offsetVec = new THREE.Vector3().crossVectors(dir, perp).normalize().multiplyScalar(0.085);
+
+          const cyl1 = new THREE.Mesh(cylGeo, bondMat);
+          cyl1.position.copy(offsetVec);
+          cyl1.scale.set(0.065, len, 0.065);
+
+          const cyl2 = new THREE.Mesh(cylGeo, bondMat);
+          cyl2.position.copy(offsetVec).negate();
+          cyl2.scale.set(0.065, len, 0.065);
+
+          bondGroup.add(cyl1, cyl2);
+        } else {
+          const cyl = new THREE.Mesh(cylGeo, bondMat);
+          cyl.scale.set(0.095, len, 0.095);
+          bondGroup.add(cyl);
+        }
+
+        moleculeGroup.add(bondGroup);
+        bondMeshes.push({ group: bondGroup, order: bond.order, len });
+      });
+    }
+
+    function createAtomLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.innerHTML = '';
+      labelElements = [];
+
+      boldineData.atoms.forEach((atom) => {
+        // Show concise chemical symbol + position for heavy atoms, simple 'H' for hydrogens
+        const el = document.createElement('div');
+        el.className = 'atom-label';
+        el.textContent = atom.element === 'H' ? 'H' : atom.label;
+        el.style.display = 'none';
+        layer.appendChild(el);
+        labelElements.push({ el, atom });
+      });
+    }
+
+    function applyRenderingMode(mode) {
+      state.mode = mode;
+
+      atomMeshes.forEach((mesh) => {
+        const atom = mesh.userData.atom;
+        const style = ELEMENT_STYLES[atom.element];
+        if (mode === 'ball-stick') {
+          mesh.visible = true;
+          mesh.scale.setScalar(style.ballRadius);
+        } else if (mode === 'space-filling') {
+          mesh.visible = true;
+          mesh.scale.setScalar(style.vdwRadius);
+        } else if (mode === 'wireframe') {
+          // Small joint spheres so stick vertices stay clean
+          mesh.visible = true;
+          mesh.scale.setScalar(0.11);
+        }
+      });
+
+      bondMeshes.forEach((b) => {
+        if (mode === 'space-filling') {
+          b.group.visible = false;
+        } else if (mode === 'ball-stick') {
+          b.group.visible = true;
+          b.group.children.forEach(c => {
+            const r = b.order === 2 ? 0.065 : 0.095;
+            c.scale.set(r, b.len, r);
+          });
+        } else if (mode === 'wireframe') {
+          b.group.visible = true;
+          b.group.children.forEach(c => {
+            const r = b.order === 2 ? 0.045 : 0.068;
+            c.scale.set(r, b.len, r);
+          });
+        }
+      });
+
+      // Update UI Button States
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.className = active
+          ? 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all'
+          : 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition-all';
+      });
+    }
+
+    function applyFunctionalHighlight(groupKey) {
+      state.activeHighlight = groupKey;
+      const colorHex = HIGHLIGHT_COLORS[groupKey] || 0x10b981;
+
+      atomMeshes.forEach((mesh, idx) => {
+        const atom = mesh.userData.atom;
+        const halo = haloMeshes[idx];
+        const style = ELEMENT_STYLES[atom.element];
+        const isMatch = groupKey && atom.groups.includes(groupKey);
+
+        if (isMatch) {
+          halo.visible = true;
+          halo.material.color.setHex(colorHex);
+          halo.material.opacity = 0.34;
+          const baseScale = state.mode === 'space-filling' ? style.vdwRadius : style.ballRadius;
+          halo.scale.setScalar(Math.max(baseScale * 1.55, 0.52));
+          mesh.material.emissive.setHex(colorHex);
+          mesh.material.emissiveIntensity = 0.35;
+        } else {
+          halo.visible = false;
+          halo.material.opacity = 0;
+          mesh.material.emissive.setHex(style.emissive);
+          mesh.material.emissiveIntensity = 1.0;
+        }
+      });
+
+      // Update left panel button active borders
+      document.querySelectorAll('.hl-btn').forEach(btn => {
+        const active = btn.dataset.group === groupKey;
+        if (active) {
+          btn.classList.add('border-emerald-400/60', 'bg-slate-800/95');
+          btn.classList.remove('border-slate-800');
+        } else {
+          btn.classList.remove('border-emerald-400/60', 'bg-slate-800/95');
+          btn.classList.add('border-slate-800');
+        }
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. CAMERA ORBIT, TOUCH & RAYCASTING CONTROLS
+    // --------------------------------------------------------------------------
+    function updateCameraPosition(instant = false) {
+      const lerpFactor = instant ? 1 : 0.1;
+      camOrbit.theta += (camOrbit.targetTheta - camOrbit.theta) * lerpFactor;
+      camOrbit.phi += (camOrbit.targetPhi - camOrbit.phi) * lerpFactor;
+      camOrbit.radius += (camOrbit.targetRadius - camOrbit.radius) * lerpFactor;
+
+      // Responsive horizontal framing offset when right panel is open on larger screens
+      const desiredOffsetX = (window.innerWidth >= 640 && state.panelVisible) ? 1.55 : 0;
+      camOrbit.targetOffsetX += (desiredOffsetX - camOrbit.targetOffsetX) * lerpFactor;
+
+      const sinPhi = Math.sin(camOrbit.phi);
+      const x = camOrbit.radius * sinPhi * Math.sin(camOrbit.theta);
+      const y = camOrbit.radius * Math.cos(camOrbit.phi);
+      const z = camOrbit.radius * sinPhi * Math.cos(camOrbit.theta);
+
+      camera.position.set(x, y, z);
+      camera.lookAt(camOrbit.targetOffsetX, 0, 0);
+    }
+
+    function bindViewportEvents(domElement) {
+      // Mouse Drag & Hover
+      domElement.addEventListener('mousedown', (e) => {
+        camOrbit.isDragging = true;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', () => {
+        camOrbit.isDragging = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+        if (!camOrbit.isDragging) return;
+        const dx = e.clientX - camOrbit.prevX;
+        const dy = e.clientY - camOrbit.prevY;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+
+        camOrbit.targetTheta -= dx * 0.0075;
+        camOrbit.targetPhi = Math.max(0.2, Math.min(Math.PI - 0.2, camOrbit.targetPhi - dy * 0.0075));
+      });
+
+      // Mouse Wheel Zoom
+      domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camOrbit.targetRadius = Math.max(6.5, Math.min(24, camOrbit.targetRadius + e.deltaY * 0.008));
+      }, { passive: false });
+
+      // Touch Orbit & Pinch-to-Zoom
+      domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          camOrbit.isDragging = true;
+          camOrbit.prevX = e.touches[0].clientX;
+          camOrbit.prevY = e.touches[0].clientY;
+
+          pointer.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+          pointer.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+        } else if (e.touches.length === 2) {
+          camOrbit.isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          camOrbit.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      domElement.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && camOrbit.isDragging) {
+          const dx = e.touches[0].clientX - camOrbit.prevX;
+          const dy = e.touches[0].clientY - camOrbit.prevY;
+          camOrbit.prevX = e.touches[0].clientX;
+          camOrbit.prevY = e.touches[0].clientY;
+
+          camOrbit.targetTheta -= dx * 0.0085;
+          camOrbit.targetPhi = Math.max(0.2, Math.min(Math.PI - 0.2, camOrbit.targetPhi - dy * 0.0085));
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const delta = camOrbit.pinchDist - dist;
+          camOrbit.pinchDist = dist;
+          camOrbit.targetRadius = Math.max(6.5, Math.min(24, camOrbit.targetRadius + delta * 0.03));
+        }
+      }, { passive: true });
+
+      domElement.addEventListener('touchend', () => {
+        camOrbit.isDragging = false;
+      });
+    }
+
+    function updateAtomLabelsAndRaycast() {
+      // 1. Update 2D projected labels if enabled
+      if (state.showLabels) {
+        const tempV = new THREE.Vector3();
+        labelElements.forEach(({ el, atom }, idx) => {
+          // Hide generic hydrogens if wireframe/ball-stick to avoid clutter unless heavy atom
+          if (atom.element === 'H' && state.mode !== 'space-filling') {
+            el.style.display = 'none';
+            return;
+          }
+          atomMeshes[idx].getWorldPosition(tempV);
+          tempV.project(camera);
+
+          if (tempV.z > 1) {
+            el.style.display = 'none';
+          } else {
+            const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-tempV.y * 0.5 + 0.5) * window.innerHeight;
+            el.style.display = 'block';
+            el.style.left = `${x}px`;
+            el.style.top = `${y - 16}px`;
+          }
+        });
+      }
+
+      // 2. Raycast for Atom Inspector
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(atomMeshes, false);
+      const inspectorText = document.getElementById('atom-inspector-text');
+
+      if (intersects.length > 0) {
+        const atom = intersects[0].object.userData.atom;
+        if (state.hoveredAtom !== atom) {
+          state.hoveredAtom = atom;
+          inspectorText.innerHTML = `<strong class="text-emerald-300">${atom.label}</strong> • <span class="text-slate-200">${ELEMENT_STYLES[atom.element].name}</span> — <span class="text-slate-400">${atom.role}</span>`;
+        }
+      } else if (state.hoveredAtom !== null) {
+        state.hoveredAtom = null;
+        inspectorText.textContent = 'Hover or click any atom to inspect';
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. SLIDE PRESENTATION & UI CONTROLLERS
+    // --------------------------------------------------------------------------
+    function renderSlide(index) {
+      state.currentSlide = Math.max(0, Math.min(SLIDES.length - 1, index));
+      const slide = SLIDES[state.currentSlide];
+
+      const slideBody = document.getElementById('slide-body');
+      slideBody.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono font-semibold tracking-wider text-emerald-400">${slide.badge}</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              Focus: ${slide.highlightLabel}
+            </span>
+          </div>
+          <h2 class="text-base sm:text-lg font-bold text-white leading-snug">${slide.title}</h2>
+        </div>
+        ${slide.html}
+      `;
+      slideBody.scrollTop = 0;
+
+      // Sync 3D Functional Group Highlight & Camera Angle
+      applyFunctionalHighlight(slide.highlightGroup);
+      camOrbit.targetTheta = slide.camera.theta;
+      camOrbit.targetPhi = slide.camera.phi;
+      camOrbit.targetRadius = slide.camera.radius;
+
+      // Update Top Tabs
+      document.querySelectorAll('.slide-tab').forEach((tab, idx) => {
+        const active = idx === state.currentSlide;
+        tab.className = active
+          ? 'slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : 'slide-tab flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent';
+      });
+
+      // Update Progress Dots
+      const dots = document.getElementById('slide-dots').children;
+      Array.from(dots).forEach((dot, idx) => {
+        dot.className = idx === state.currentSlide
+          ? 'w-4 h-2 rounded-full bg-emerald-400 transition-all'
+          : 'w-2 h-2 rounded-full bg-slate-600 transition-all';
+      });
+
+      // Update Prev/Next Buttons
+      document.getElementById('btn-prev-slide').disabled = state.currentSlide === 0;
+      const nextBtn = document.getElementById('btn-next-slide');
+      nextBtn.innerHTML = state.currentSlide === SLIDES.length - 1
+        ? `Restart <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`
+        : `Next <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = msg;
+      banner.style.opacity = '1';
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => {
+        banner.style.opacity = '0';
+      }, 1800);
+    }
+
+    function bindUIControls() {
+      // Rendering Modes
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyRenderingMode(btn.dataset.mode);
+          applyFunctionalHighlight(state.activeHighlight);
+        });
+      });
+
+      // Atom Labels Toggle
+      const btnLabels = document.getElementById('btn-labels');
+      btnLabels.addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        if (!state.showLabels) {
+          labelElements.forEach(({ el }) => el.style.display = 'none');
+        }
+        btnLabels.className = state.showLabels
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition-all flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/70 transition-all flex items-center gap-1.5';
+      });
+
+      // Auto-Rotate Toggle
+      const btnRotate = document.getElementById('btn-rotate');
+      btnRotate.addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        btnRotate.className = state.autoRotate
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-all flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/70 transition-all flex items-center gap-1.5';
+      });
+
+      // Reset Camera View
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        camOrbit.targetTheta = 0.35;
+        camOrbit.targetPhi = 1.32;
+        camOrbit.targetRadius = 13.5;
+        showToast('Camera orientation reset');
+      });
+
+      // Functional Group Highlight Buttons
+      document.querySelectorAll('.hl-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const grp = btn.dataset.group;
+          const nextGrp = state.activeHighlight === grp ? null : grp;
+          applyFunctionalHighlight(nextGrp);
+        });
+      });
+
+      document.getElementById('btn-clear-highlight').addEventListener('click', () => {
+        applyFunctionalHighlight(null);
+      });
+
+      // Slide Navigation
+      document.querySelectorAll('.slide-tab').forEach(tab => {
+        tab.addEventListener('click', () => renderSlide(Number(tab.dataset.slide)));
+      });
+
+      document.getElementById('btn-prev-slide').addEventListener('click', () => {
+        renderSlide(state.currentSlide - 1);
+      });
+
+      document.getElementById('btn-next-slide').addEventListener('click', () => {
+        if (state.currentSlide === SLIDES.length - 1) {
+          renderSlide(0);
+        } else {
+          renderSlide(state.currentSlide + 1);
+        }
+      });
+
+      // Panel Drawer Toggle
+      const panel = document.getElementById('presentation-panel');
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        state.panelVisible = !state.panelVisible;
+        if (state.panelVisible) {
+          panel.style.opacity = '1';
+          panel.style.pointerEvents = 'auto';
+          panel.style.transform = 'translateY(0)';
+        } else {
+          panel.style.opacity = '0';
+          panel.style.pointerEvents = 'none';
+          panel.style.transform = 'translateY(14px)';
+        }
+      });
+
+      // Fullscreen Toggle
+      document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+      // Keyboard Shortcuts (ArrowLeft, ArrowRight, R, F)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          renderSlide((state.currentSlide + 1) % SLIDES.length);
+        } else if (e.key === 'ArrowLeft') {
+          renderSlide((state.currentSlide - 1 + SLIDES.length) % SLIDES.length);
+        } else if (e.key === 'r' || e.key === 'R') {
+          camOrbit.targetTheta = 0.35;
+          camOrbit.targetPhi = 1.32;
+          camOrbit.targetRadius = 13.5;
+          showToast('Camera reset');
+        } else if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+        }
+      });
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        document.getElementById('icon-fs-enter').classList.add('hidden');
+        document.getElementById('icon-fs-exit').classList.remove('hidden');
+      } else {
+        document.exitFullscreen().catch(() => {});
+        document.getElementById('icon-fs-enter').classList.remove('hidden');
+        document.getElementById('icon-fs-exit').classList.add('hidden');
+      }
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. ANIMATION LOOP
+    // --------------------------------------------------------------------------
+    let clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (state.autoRotate && !camOrbit.isDragging) {
+        camOrbit.targetTheta += 0.0042;
+      }
+
+      // Gentle breathing pulse on active functional group halos
+      if (state.activeHighlight) {
+        const pulse = 0.24 + Math.sin(elapsed * 3.2) * 0.12;
+        haloMeshes.forEach(halo => {
+          if (halo.visible) {
+            halo.material.opacity = pulse;
+          }
+        });
+      }
+
+      updateCameraPosition(false);
+      updateAtomLabelsAndRaycast();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initThree();
+      bindUIControls();
+      renderSlide(0);
+      animate();
+    };
+  </script>
+</body>
+</html>
