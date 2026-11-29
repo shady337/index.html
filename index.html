@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Phytochemistry Models — Boldo Leaf</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #132a24, #090f14);
+      color: #f1f5f9;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 20px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 1.45rem; margin-bottom: 6px; }
+    p { font-size: 0.9rem; color: #94a3b8; margin-bottom: 24px; }
+    .btn {
+      display: block;
+      width: 100%;
+      text-decoration: none;
+      padding: 16px 18px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      text-align: left;
+      transition: transform 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-boldine {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #ffffff;
+    }
+    .btn-ascaridole {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      margin-bottom: 0;
+    }
+    .btn strong { display: block; font-size: 1.05rem; margin-bottom: 3px; }
+    .btn span { font-size: 0.82rem; opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">Peumus boldus • 3D Models</div>
+    <h1>Interactive Molecule Viewer</h1>
+    <p>Select a phytoconstituent below to explore its 3D structure and pharmacology.</p>
+
+    <a class="btn btn-boldine" href="./boldine.html">
+      <strong>1. (6aS)-Boldine (3D)</strong>
+      <span>Aporphine alkaloid • C₁₉H₂₁NO₄</span>
+    </a>
+
+    <a class="btn btn-ascaridole" href="./ascaridole.html">
+      <strong>2. Ascaridole (3D)</strong>
+      <span>Bicyclic monoterpene endoperoxide • C₁₀H₁₆O₂</span>
+    </a>
+  </div>
+</body>
+</html>
